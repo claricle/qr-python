@@ -1,0 +1,22 @@
+[package]
+name = "claricle-qr"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["Ribose Inc. <open.source@ribose.com>"]
+license = "BSD-2-Clause"
+description = "Python bindings for qr-core: QR Code (ISO/IEC 18004) encoding, matrix access, SVG and PNG output"
+repository = "https://github.com/claricle/qr-python"
+publish = false
+
+[lib]
+name = "claricle_qr"
+crate-type = ["cdylib"]
+
+[dependencies]
+# PyO3 0.30 with the stable ABI (abi3-py310): one wheel per platform serves
+# every CPython from 3.10.
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+# The QR engine lives in claricle/qr-rs; pinned to the main rev this binding
+# was built and gated against (qr-core is not yet published on crates.io).
+qr-core = { git = "https://github.com/claricle/qr-rs", rev = "27784a0aa984eccf21725efa6f771bc40721c857" }
