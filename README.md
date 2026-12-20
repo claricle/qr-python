@@ -193,6 +193,17 @@ except claricle_qr.QrError as exc:    # also a ValueError
 `ascii`, `svg` and `png` all operate on the module grid *without* the
 quiet zone; the projections apply the quiet zone themselves.
 
+## Typing
+
+The package ships PEP 561 type information (`python/claricle_qr/py.typed`
+and `__init__.pyi`), so mypy and pyright see the full API, including
+`Literal` types for error-correction levels, `Segment.mode`, module shapes
+and the 32 rMQR size names.
+
+```sh
+mypy --strict your_script.py
+```
+
 ## Development
 
 ```sh
@@ -205,6 +216,12 @@ python -m pytest -q
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
+
+Layout: the Rust extension crate is `src/lib.rs`; `python/claricle_qr/`
+holds the package `__init__.py`, the type stub `__init__.pyi` and the
+`py.typed` marker (maturin's mixed source layout, `python-source =
+"python"`), and the compiled extension is placed inside the package at
+build time.
 
 `qr-core` is a Cargo git dependency pinned by rev in `Cargo.toml`. To
 pick up a newer engine commit, bump the `rev` there (and refresh
