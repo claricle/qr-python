@@ -29,6 +29,10 @@ Engine = "https://github.com/claricle/qr-rs"
 [tool.maturin]
 features = ["pyo3/extension-module"]
 module-name = "claricle_qr"
+# Mixed Rust/Python layout: `python/claricle_qr/` carries the package
+# `__init__.py`, the PEP 561 stub `__init__.pyi` and `py.typed`; maturin
+# adds the compiled extension inside the package.
+python-source = "python"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
