@@ -2,7 +2,8 @@
 
 Python bindings for the Claricle QR Code engine — a clean-room
 [ISO/IEC 18004](https://www.iso.org/standard/83368.html) QR Code encoder
-(QR Code versions 1–40 and Micro QR M1–M4), built with
+and decoder (QR Code versions 1–40, Micro QR M1–M4, and
+[ISO/IEC 23941](https://www.iso.org/standard/80985.html) rMQR), built with
 [PyO3](https://github.com/PyO3/pyo3) + [maturin](https://github.com/PyO3/maturin).
 
 The engine lives in [`claricle/qr-rs`](https://github.com/claricle/qr-rs)
@@ -47,6 +48,11 @@ qr = claricle_qr.make("HELLO WORLD", error="q", version=2, mask=5)
 
 # add an ECI assignment number (e.g. 26 = UTF-8)
 qr = claricle_qr.make("Hello, world", eci=26)
+
+# FNC1 in first position, or in second position with an Application
+# Indicator ("00"-"99" or a single ASCII letter)
+gs1 = claricle_qr.make("0104012345678901", fnc1="first")
+aim = claricle_qr.make("https://example.org", fnc1="12")
 ```
 
 ### SVG output
@@ -92,6 +98,56 @@ error-correction level (`"L"`, `"M"`, `"Q"` or `"H"`; `None` selects the
 version default — none for M1, `"L"` for M2–M4); `version` fixes the
 symbol version 1–4 (M1–M4); `mask` fixes the data mask 0–3.
 
+### rMQR
+
+```python
+rmqr = claricle_qr.make_rmqr("HELLO")
+rmqr.kind         # "rmqr"
+rmqr.width        # 27 (the smallest-area size that fits)
+rmqr.height       # 11
+rmqr.version      # 10 (the rMQR version indicator, 0-31)
+
+rmqr = claricle_qr.make_rmqr("HELLO", error="h", size="R7x43")
+rmqr = claricle_qr.make_rmqr("HELLO", size=(9, 59))   # same as "R9x59"
+```
+
+`make_rmqr(text, error=None, size=None, eci=None, fnc1=None)`: `error` is
+`"M"` (default) or `"H"`; `size` is an rMQR size name such as `"R7x43"`
+or a `(height, width)` sequence; without it the smallest-area size that
+fits is chosen. `eci` and `fnc1` work as for `make`.
+
+### Structured Append
+
+```python
+codes = claricle_qr.make_structured("A" * 100, 3)
+len(codes)                              # 3 (each a QrCode)
+codes[0].decode().structured_append.index  # 0
+codes[0].decode().structured_append.total  # 3
+```
+
+`make_structured(text, symbols, error=None, version=None, mask=None,
+eci=None, fnc1=None)` splits `text` across `symbols` (1–16) symbols and
+returns a list of `QrCode`.
+
+### Decoding
+
+```python
+decoded = claricle_qr.make("HELLO WORLD").decode()
+decoded.text               # "HELLO WORLD"
+decoded.eci                # None (the last ECI assignment number, if any)
+decoded.fnc1               # None ("first", or the Application Indicator)
+decoded.structured_append  # None (a StructuredAppend, or None)
+decoded.segments           # [Segment(mode='alphanumeric', text='HELLO WORLD')]
+```
+
+`QrCode.decode()` decodes a QR Code, Micro QR Code or rMQR symbol back to
+a `Decoded` object. Each `Segment` has `mode` (`"numeric"`,
+`"alphanumeric"`, `"byte"`, `"kanji"` or `"hanzi"`) and `text`: a `str`
+for numeric and alphanumeric segments, the raw `bytes` for byte, kanji
+and hanzi segments. A `StructuredAppend` exposes `index` (zero-based
+position in the sequence), `total` (sequence length) and `parity` (the
+XOR parity byte of the complete message).
+
 ### Errors
 
 Every failure from the encoder (unknown error-correction level, invalid
@@ -111,21 +167,27 @@ except claricle_qr.QrError as exc:    # also a ValueError
 
 | Member | Description |
 |---|---|
-| `make(text, error="m", version=None, mask=None, eci=None)` | Encode a QR Code; returns `QrCode` |
+| `make(text, error="m", version=None, mask=None, eci=None, fnc1=None)` | Encode a QR Code; returns `QrCode` |
 | `make_micro(text, error=None, version=None, mask=None)` | Encode a Micro QR Code (M1–M4); returns `QrCode` |
+| `make_rmqr(text, error=None, size=None, eci=None, fnc1=None)` | Encode an rMQR symbol; returns `QrCode` |
+| `make_structured(text, symbols, error=None, version=None, mask=None, eci=None, fnc1=None)` | Encode a Structured Append sequence; returns `list[QrCode]` |
+| `QrCode.decode()` | Decode the symbol back to a `Decoded` |
 | `QrCode.matrix` | `list[list[bool]]`, row-major, `True` = dark; excludes the quiet zone |
 | `QrCode.svg(size_mm=32.0, border=None, dark="#000000", light="#ffffff", shape="square")` | SVG document string |
 | `QrCode.png(scale=4, border=None, dark=None, light=None)` | PNG bytes (RGBA) |
-| `QrCode.version` | Symbol version (1–40 for QR; 1–4 for Micro QR) |
+| `QrCode.version` | Symbol version (1–40 for QR; 1–4 for Micro QR; indicator 0–31 for rMQR) |
 | `QrCode.width`, `QrCode.height` | Module grid size, excluding the quiet zone |
 | `QrCode.mask` | Data mask pattern number (0–7 for QR; 0–3 for Micro QR) |
 | `QrCode.error_level` | `"L"`, `"M"`, `"Q"` or `"H"`; `None` for Micro QR M1 |
-| `QrCode.kind` | `"qr"` or `"micro_qr"` |
+| `QrCode.kind` | `"qr"`, `"micro_qr"` or `"rmqr"` |
 | `QrCode.quiet_zone` | Quiet zone width in modules (4 for QR; 2 for Micro QR) |
 | `QrCode.module(row, column)` | `True`/`False` in bounds, `None` out of bounds |
 | `QrCode.is_dark(row, column)` | `True`/`False`; out-of-bounds reads `False` |
 | `QrCode.ascii()`, `str(qr)` | ASCII rendering: `#` dark, `.` light, one line per row |
-| `QrError` | Exception raised for encoder/projection failures (subclass of `ValueError`) |
+| `Decoded.text`, `.eci`, `.fnc1`, `.segments`, `.structured_append` | Decoded payload |
+| `Segment.mode`, `.text` | Segment mode and content (`str` or `bytes`) |
+| `StructuredAppend.index`, `.total`, `.parity` | Structured Append header |
+| `QrError` | Exception raised for encoder/projection/decoder failures (subclass of `ValueError`) |
 
 `QrCode` instances are immutable. `matrix`, `module`, `is_dark`,
 `ascii`, `svg` and `png` all operate on the module grid *without* the

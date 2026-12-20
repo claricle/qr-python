@@ -1,9 +1,11 @@
-//! Python bindings for the `qr-core` QR Code (ISO/IEC 18004) encoder.
+//! Python bindings for the `qr-core` QR Code (ISO/IEC 18004, ISO/IEC 23941)
+//! encoder and decoder.
 //!
 //! The extension module is a thin PyO3 shell over `qr-core`: every
 //! behavior (mode selection, error correction, mask selection, matrix
-//! construction, SVG and PNG projections) comes from the Rust core; this
-//! crate only converts between Python objects and the core's data model.
+//! construction, decoding, SVG and PNG projections) comes from the Rust
+//! core; this crate only converts between Python objects and the core's
+//! data model.
 //!
 //! ```python
 //! import claricle_qr
@@ -12,16 +14,18 @@
 //! qr.version, qr.width, qr.mask, qr.error_level  # 1, 21, 0, "M"
 //! svg = qr.svg()                                  # SVG document string
 //! png = qr.png()                                  # PNG bytes
+//! qr.decode().text                                # "HELLO WORLD"
 //! ```
 
 use pyo3::create_exception;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyList};
+use pyo3::types::{PyBytes, PyList, PyString};
 
 use qr_core::{
-    encode_micro_with, encode_with, to_png, to_svg, EcLevel, EncodeOptions, Error, MicroOptions,
-    ModuleShape, PngOptions, QrMatrix, SvgOptions, SymbolKind,
+    decode, encode_micro_with, encode_rmqr_with, encode_structured, encode_with, to_png, to_svg,
+    ApplicationIndicator, DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions,
+    ModuleShape, PngOptions, QrMatrix, RmqrOptions, RmqrSize, SvgOptions, SymbolKind,
 };
 
 create_exception!(
@@ -94,6 +98,61 @@ fn parse_shape(value: &str) -> PyResult<ModuleShape> {
     }
 }
 
+fn parse_fnc1(value: Option<&str>) -> PyResult<Option<Fnc1>> {
+    let Some(text) = value else {
+        return Ok(None);
+    };
+    if text == "first" {
+        return Ok(Some(Fnc1::FirstPosition));
+    }
+    if text.len() == 2 && text.bytes().all(|b| b.is_ascii_digit()) {
+        let digits: u8 = text.parse().map_err(|_| {
+            QrError::new_err(format!("invalid fnc1 application indicator {text:?}"))
+        })?;
+        return Ok(Some(Fnc1::SecondPosition(ApplicationIndicator::Digits(
+            digits,
+        ))));
+    }
+    let mut chars = text.chars();
+    if let (Some(c), None) = (chars.next(), chars.next()) {
+        if c.is_ascii_alphabetic() {
+            return Ok(Some(Fnc1::SecondPosition(ApplicationIndicator::Letter(c))));
+        }
+    }
+    Err(QrError::new_err(format!(
+        "fnc1 must be 'first', a two-digit application indicator (00-99) or a single letter, got {text:?}"
+    )))
+}
+
+fn parse_rmqr_size(value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<RmqrSize>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    if let Ok(text) = value.extract::<String>() {
+        return RmqrSize::all()
+            .find(|size| size.name().eq_ignore_ascii_case(&text))
+            .map(Some)
+            .ok_or_else(|| QrError::new_err(format!("unknown rMQR size {text:?}")));
+    }
+    if let Ok(dimensions) = value.extract::<Vec<i64>>() {
+        if dimensions.len() != 2 {
+            return Err(QrError::new_err("size must be [height, width]"));
+        }
+        let (height, width) = (dimensions[0], dimensions[1]);
+        let (Ok(height), Ok(width)) = (u8::try_from(height), u8::try_from(width)) else {
+            return Err(QrError::new_err(format!(
+                "unknown rMQR size {height}x{width}"
+            )));
+        };
+        return RmqrSize::from_dimensions(height, width)
+            .map(Some)
+            .ok_or_else(|| QrError::new_err(format!("unknown rMQR size R{height}x{width}")));
+    }
+    Err(QrError::new_err(
+        "size must be an rMQR size name such as 'R7x43' or a [height, width] sequence",
+    ))
+}
+
 fn parse_hex_rgba(text: &str) -> Option<[u8; 4]> {
     let hex = text.strip_prefix('#')?;
     if (hex.len() != 6 && hex.len() != 8) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -137,9 +196,11 @@ fn parse_rgba(value: &Bound<'_, PyAny>, name: &str) -> PyResult<[u8; 4]> {
     Ok(channels)
 }
 
-/// A QR Code symbol: the module grid plus its symbol metadata.
+/// A QR Code, Micro QR Code or rMQR symbol: the module grid plus its
+/// symbol metadata.
 ///
-/// Obtained from `claricle_qr.make(...)` or `claricle_qr.make_micro(...)`;
+/// Obtained from `claricle_qr.make(...)`, `claricle_qr.make_micro(...)`,
+/// `claricle_qr.make_rmqr(...)` or `claricle_qr.make_structured(...)`;
 /// instances are immutable and not constructed directly.
 #[pyclass(name = "QrCode", module = "claricle_qr", frozen)]
 pub struct QrCode {
@@ -293,6 +354,17 @@ impl QrCode {
         Ok(PyBytes::new(py, &to_png(&self.matrix, &options)))
     }
 
+    /// Decodes this symbol back to its payload.
+    ///
+    /// Returns a `Decoded` object with the transmitted text, the decoded
+    /// data segments, the ECI assignment number and FNC1 mode (if any), and
+    /// the Structured Append header (if any).
+    fn decode(&self) -> PyResult<Decoded> {
+        decode(&self.matrix)
+            .map(Decoded::from_decoded)
+            .map_err(|error| QrError::new_err(error.to_string()))
+    }
+
     /// The ASCII matrix rendering (same as `ascii()`).
     fn __str__(&self) -> String {
         self.matrix.to_ascii()
@@ -315,30 +387,209 @@ impl QrCode {
     }
 }
 
+/// The Structured Append header of a decoded symbol.
+///
+/// Returned by `Decoded.structured_append`; instances are immutable and
+/// not constructed directly.
+#[pyclass(name = "StructuredAppend", module = "claricle_qr", frozen)]
+#[derive(Clone)]
+pub struct StructuredAppend {
+    index: u8,
+    total: u8,
+    parity: u8,
+}
+
+#[pymethods]
+impl StructuredAppend {
+    /// Zero-based position of this symbol in the sequence.
+    #[getter]
+    fn index(&self) -> u8 {
+        self.index
+    }
+
+    /// Total number of symbols in the sequence.
+    #[getter]
+    fn total(&self) -> u8 {
+        self.total
+    }
+
+    /// XOR parity of all bytes of the complete message.
+    #[getter]
+    fn parity(&self) -> u8 {
+        self.parity
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "StructuredAppend(index={}, total={}, parity={})",
+            self.index, self.total, self.parity
+        )
+    }
+}
+
+/// One decoded data segment.
+///
+/// Returned in `Decoded.segments`; instances are immutable and not
+/// constructed directly.
+#[pyclass(name = "Segment", module = "claricle_qr", frozen)]
+#[derive(Clone)]
+pub struct Segment {
+    segment: DecodedSegment,
+}
+
+#[pymethods]
+impl Segment {
+    /// Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
+    /// `"hanzi"`.
+    #[getter]
+    fn mode(&self) -> &'static str {
+        match &self.segment {
+            DecodedSegment::Numeric(_) => "numeric",
+            DecodedSegment::Alphanumeric(_) => "alphanumeric",
+            DecodedSegment::Byte(_) => "byte",
+            DecodedSegment::Kanji(_) => "kanji",
+            DecodedSegment::Hanzi(_) => "hanzi",
+        }
+    }
+
+    /// Segment content: a `str` for numeric and alphanumeric segments, or
+    /// the raw data `bytes` for byte, kanji and hanzi segments.
+    #[getter]
+    fn text<'py>(&self, py: Python<'py>) -> Bound<'py, PyAny> {
+        match &self.segment {
+            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
+                PyString::new(py, text).into_any()
+            }
+            DecodedSegment::Byte(bytes)
+            | DecodedSegment::Kanji(bytes)
+            | DecodedSegment::Hanzi(bytes) => PyBytes::new(py, bytes).into_any(),
+        }
+    }
+
+    fn __repr__(&self) -> String {
+        let preview = match &self.segment {
+            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
+                format!("{text:?}")
+            }
+            DecodedSegment::Byte(bytes)
+            | DecodedSegment::Kanji(bytes)
+            | DecodedSegment::Hanzi(bytes) => format!("<{} bytes>", bytes.len()),
+        };
+        format!("Segment(mode='{}', text={preview})", self.mode())
+    }
+}
+
+/// The decoded payload of a symbol, returned by `QrCode.decode()`.
+#[pyclass(name = "Decoded", module = "claricle_qr", frozen)]
+pub struct Decoded {
+    text: String,
+    segments: Vec<DecodedSegment>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+    structured_append: Option<StructuredAppend>,
+}
+
+impl Decoded {
+    fn from_decoded(decoded: qr_core::Decoded) -> Self {
+        let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
+            Fnc1::FirstPosition => "first".to_string(),
+            Fnc1::SecondPosition(indicator) => indicator.to_string(),
+        });
+        Self {
+            text: decoded.text,
+            segments: decoded.segments,
+            eci: decoded.eci,
+            fnc1,
+            structured_append: decoded.structured_append.map(|header| StructuredAppend {
+                index: header.index,
+                total: header.total,
+                parity: header.parity,
+            }),
+        }
+    }
+}
+
+#[pymethods]
+impl Decoded {
+    /// The transmitted text.
+    #[getter]
+    fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The decoded data segments in stream order.
+    #[getter]
+    fn segments(&self) -> Vec<Segment> {
+        self.segments
+            .iter()
+            .cloned()
+            .map(|segment| Segment { segment })
+            .collect()
+    }
+
+    /// The last ECI assignment number encountered, if any.
+    #[getter]
+    fn eci(&self) -> Option<u32> {
+        self.eci
+    }
+
+    /// `"first"` for FNC1 in first position, or the Application Indicator
+    /// string for FNC1 in second position; `None` when the symbol has no
+    /// FNC1.
+    #[getter]
+    fn fnc1(&self) -> Option<&str> {
+        self.fnc1.as_deref()
+    }
+
+    /// The `StructuredAppend` header when this is a Structured Append
+    /// symbol, else `None`.
+    #[getter]
+    fn structured_append(&self) -> Option<StructuredAppend> {
+        self.structured_append.clone()
+    }
+
+    fn __repr__(&self) -> String {
+        let eci = match self.eci {
+            Some(eci) => eci.to_string(),
+            None => "None".to_string(),
+        };
+        format!(
+            "Decoded(text={:?}, eci={eci}, fnc1={:?}, segments={})",
+            self.text,
+            self.fnc1,
+            self.segments.len()
+        )
+    }
+}
+
 /// Encodes `text` as a QR Code symbol.
 ///
 /// `error` is the error-correction level: "L", "M", "Q" or "H"
 /// (case-insensitive; default "M"). `version` fixes the symbol version 1-40
 /// (default: the smallest version that fits). `mask` fixes the data mask
 /// 0-7 (default: the lowest-penalty mask). `eci` adds an ECI assignment
-/// number.
+/// number. `fnc1` applies FNC1: `"first"` for FNC1 in first position, or a
+/// two-digit Application Indicator (`"00"`-`"99"`) / single ASCII letter
+/// for FNC1 in second position.
 ///
 /// Raises `QrError` (a subclass of `ValueError`) when the options or the
 /// input are invalid.
 #[pyfunction]
-#[pyo3(signature = (text, error = "m", version = None, mask = None, eci = None))]
+#[pyo3(signature = (text, error = "m", version = None, mask = None, eci = None, fnc1 = None))]
 fn make(
     text: &str,
     error: &str,
     version: Option<i64>,
     mask: Option<i64>,
     eci: Option<i64>,
+    fnc1: Option<&str>,
 ) -> PyResult<QrCode> {
     let options = EncodeOptions {
         ec_level: parse_error_level(error)?,
         version: parse_version(version)?,
         mask: parse_mask(mask)?,
         eci: parse_eci(eci)?,
+        fnc1: parse_fnc1(fnc1)?,
     };
     encode_with(text, &options)
         .map(QrCode::from_matrix)
@@ -371,21 +622,113 @@ fn make_micro(
         .map_err(qr_error)
 }
 
-/// Python bindings for the qr-core QR Code encoder.
+/// Encodes `text` as an rMQR symbol (ISO/IEC 23941).
+///
+/// `error` is the error-correction level: "M" (default) or "H". `size`
+/// fixes the symbol size as a name such as "R7x43" (case-insensitive) or a
+/// `(height, width)` sequence; default: the smallest-area size that fits.
+/// `eci` adds an ECI assignment number and `fnc1` applies FNC1 as for
+/// `make`.
+///
+/// Raises `QrError` (a subclass of `ValueError`) when the options or the
+/// input are invalid.
+#[pyfunction]
+#[pyo3(signature = (text, error = None, size = None, eci = None, fnc1 = None))]
+fn make_rmqr(
+    text: &str,
+    error: Option<&str>,
+    size: Option<&Bound<'_, PyAny>>,
+    eci: Option<i64>,
+    fnc1: Option<&str>,
+) -> PyResult<QrCode> {
+    let options = RmqrOptions {
+        ec_level: match error {
+            Some(level) => parse_error_level(level)?,
+            None => EcLevel::M,
+        },
+        size: parse_rmqr_size(size)?,
+        eci: parse_eci(eci)?,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    encode_rmqr_with(text, &options)
+        .map(QrCode::from_matrix)
+        .map_err(qr_error)
+}
+
+/// Encodes `text` as a Structured Append sequence of `symbols` QR Codes.
+///
+/// `symbols` is the number of symbols in the sequence (1-16); the text is
+/// split evenly across them and each symbol carries its Structured Append
+/// header. The remaining options are as for `make`. Returns a list of
+/// `QrCode`.
+///
+/// Raises `QrError` (a subclass of `ValueError`) when the options or the
+/// input are invalid.
+#[pyfunction]
+#[pyo3(signature = (text, symbols, error = None, version = None, mask = None, eci = None, fnc1 = None))]
+fn make_structured(
+    text: &str,
+    symbols: i64,
+    error: Option<&str>,
+    version: Option<i64>,
+    mask: Option<i64>,
+    eci: Option<i64>,
+    fnc1: Option<&str>,
+) -> PyResult<Vec<QrCode>> {
+    let symbols = u8::try_from(symbols).map_err(|_| {
+        QrError::new_err(format!("invalid structured append symbol count {symbols}"))
+    })?;
+    let options = EncodeOptions {
+        ec_level: match error {
+            Some(level) => parse_error_level(level)?,
+            None => EcLevel::M,
+        },
+        version: parse_version(version)?,
+        mask: parse_mask(mask)?,
+        eci: parse_eci(eci)?,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    encode_structured(text, symbols, &options)
+        .map(|matrices| {
+            matrices
+                .into_iter()
+                .map(QrCode::from_matrix)
+                .collect::<Vec<_>>()
+        })
+        .map_err(qr_error)
+}
+
+/// Python bindings for the qr-core QR Code encoder and decoder.
 #[pymodule]
 fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;
     module.add("QrError", module.py().get_type::<QrError>())?;
     module.add_class::<QrCode>()?;
+    module.add_class::<Decoded>()?;
+    module.add_class::<Segment>()?;
+    module.add_class::<StructuredAppend>()?;
     module.add_function(wrap_pyfunction!(make, module)?)?;
     module.add_function(wrap_pyfunction!(make_micro, module)?)?;
+    module.add_function(wrap_pyfunction!(make_rmqr, module)?)?;
+    module.add_function(wrap_pyfunction!(make_structured, module)?)?;
     // maturin's generated package wrapper re-exports through `import *`,
     // which follows `__all__` — keep `__version__` in it so
     // `claricle_qr.__version__` is visible. Set it last: PyO3 appends every
     // name added through `PyModule::add` to an existing list-valued `__all__`.
     module.add(
         "__all__",
-        vec!["QrCode", "QrError", "make", "make_micro", "__version__"],
+        vec![
+            "Decoded",
+            "QrCode",
+            "QrError",
+            "Segment",
+            "StructuredAppend",
+            "make",
+            "make_micro",
+            "make_rmqr",
+            "make_structured",
+            "__version__",
+        ],
     )?;
     Ok(())
 }
