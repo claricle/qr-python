@@ -41,6 +41,12 @@ jobs:
         run: |
           . .venv/bin/activate
           python -m pytest -q
+      - name: Type-check the PEP 561 stub
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          . .venv/bin/activate
+          python -m pip install mypy
+          mypy --strict tests/typecheck_usage.py
       - name: Rust lints
         run: |
           cargo fmt --check

@@ -240,9 +240,10 @@ mypy --strict your_script.py
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-pip install maturin pytest
+pip install maturin pytest mypy
 maturin develop            # builds the extension into the venv
 python -m pytest -q
+mypy --strict tests/typecheck_usage.py   # checks the shipped stub
 
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
