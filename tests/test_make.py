@@ -10,10 +10,15 @@ import claricle_qr
 def test_module_surface():
     assert claricle_qr.__version__ == "0.1.0"
     assert set(claricle_qr.__all__) == {
+        "Decoded",
         "QrCode",
         "QrError",
+        "Segment",
+        "StructuredAppend",
         "make",
         "make_micro",
+        "make_rmqr",
+        "make_structured",
         "__version__",
     }
     assert issubclass(claricle_qr.QrError, ValueError)
