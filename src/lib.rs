@@ -23,9 +23,10 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList, PyString};
 
 use qr_core::{
-    decode, encode_micro_with, encode_rmqr_with, encode_structured, encode_with, to_png, to_svg,
-    ApplicationIndicator, DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions,
-    ModuleShape, PngOptions, QrMatrix, RmqrOptions, RmqrSize, SvgOptions, SymbolKind,
+    decode, encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
+    encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
+    DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions, ModuleShape, PngOptions,
+    QrMatrix, RmqrOptions, RmqrSize, Segment as CoreSegment, SvgOptions, SymbolKind,
 };
 
 create_exception!(
@@ -427,28 +428,102 @@ impl StructuredAppend {
     }
 }
 
-/// One decoded data segment.
-///
-/// Returned in `Decoded.segments`; instances are immutable and not
-/// constructed directly.
+/// A data segment: the typed input for `make_segments`,
+/// `make_micro_segments` and `make_rmqr_segments`, and the element type of
+/// `Decoded.segments`.
 #[pyclass(name = "Segment", module = "claricle_qr", frozen)]
 #[derive(Clone)]
 pub struct Segment {
-    segment: DecodedSegment,
+    segment: CoreSegment,
+}
+
+fn core_segment(segment: &DecodedSegment) -> CoreSegment {
+    match segment {
+        DecodedSegment::Numeric(text) => CoreSegment::Numeric(text.clone()),
+        DecodedSegment::Alphanumeric(text) => CoreSegment::Alphanumeric(text.clone()),
+        DecodedSegment::Byte(bytes) => CoreSegment::Byte(bytes.clone()),
+        DecodedSegment::Kanji(bytes) => CoreSegment::Kanji(bytes.clone()),
+        DecodedSegment::Hanzi(bytes) => CoreSegment::Hanzi(bytes.clone()),
+    }
+}
+
+fn segment_bytes(value: &Bound<'_, PyAny>, name: &str) -> PyResult<Vec<u8>> {
+    if let Ok(text) = value.extract::<String>() {
+        return Ok(text.into_bytes());
+    }
+    if let Ok(bytes) = value.extract::<Vec<u8>>() {
+        return Ok(bytes);
+    }
+    if let Ok(numbers) = value.extract::<Vec<i64>>() {
+        return numbers
+            .iter()
+            .map(|&number| {
+                u8::try_from(number).map_err(|_| {
+                    QrError::new_err(format!("{name} must contain integers in 0..255"))
+                })
+            })
+            .collect();
+    }
+    Err(QrError::new_err(format!(
+        "{name} must be bytes, a str or a sequence of integers in 0..255"
+    )))
 }
 
 #[pymethods]
 impl Segment {
+    /// `Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
+    #[staticmethod]
+    fn numeric(text: String) -> Self {
+        Self {
+            segment: CoreSegment::Numeric(text),
+        }
+    }
+
+    /// `Segment.alphanumeric(text)` — an alphanumeric-mode segment.
+    #[staticmethod]
+    fn alphanumeric(text: String) -> Self {
+        Self {
+            segment: CoreSegment::Alphanumeric(text),
+        }
+    }
+
+    /// `Segment.byte(data)` — a byte-mode segment. `data` is `bytes`, a
+    /// `str` (encoded as UTF-8) or a sequence of integers in 0..255.
+    #[staticmethod]
+    fn byte(data: &Bound<'_, PyAny>) -> PyResult<Self> {
+        Ok(Self {
+            segment: CoreSegment::Byte(segment_bytes(data, "bytes")?),
+        })
+    }
+
+    /// `Segment.kanji(data)` — a Kanji-mode segment carrying Shift JIS
+    /// double-byte pairs.
+    #[staticmethod]
+    fn kanji(data: &Bound<'_, PyAny>) -> PyResult<Self> {
+        Ok(Self {
+            segment: CoreSegment::Kanji(segment_bytes(data, "bytes")?),
+        })
+    }
+
+    /// `Segment.hanzi(data)` — a Hanzi-mode segment carrying GB 2312
+    /// double-byte pairs.
+    #[staticmethod]
+    fn hanzi(data: &Bound<'_, PyAny>) -> PyResult<Self> {
+        Ok(Self {
+            segment: CoreSegment::Hanzi(segment_bytes(data, "bytes")?),
+        })
+    }
+
     /// Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
     /// `"hanzi"`.
     #[getter]
     fn mode(&self) -> &'static str {
         match &self.segment {
-            DecodedSegment::Numeric(_) => "numeric",
-            DecodedSegment::Alphanumeric(_) => "alphanumeric",
-            DecodedSegment::Byte(_) => "byte",
-            DecodedSegment::Kanji(_) => "kanji",
-            DecodedSegment::Hanzi(_) => "hanzi",
+            CoreSegment::Numeric(_) => "numeric",
+            CoreSegment::Alphanumeric(_) => "alphanumeric",
+            CoreSegment::Byte(_) => "byte",
+            CoreSegment::Kanji(_) => "kanji",
+            CoreSegment::Hanzi(_) => "hanzi",
         }
     }
 
@@ -457,23 +532,36 @@ impl Segment {
     #[getter]
     fn text<'py>(&self, py: Python<'py>) -> Bound<'py, PyAny> {
         match &self.segment {
-            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => {
                 PyString::new(py, text).into_any()
             }
-            DecodedSegment::Byte(bytes)
-            | DecodedSegment::Kanji(bytes)
-            | DecodedSegment::Hanzi(bytes) => PyBytes::new(py, bytes).into_any(),
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                PyBytes::new(py, bytes).into_any()
+            }
+        }
+    }
+
+    /// The segment content as a `bytes` object, for every mode.
+    #[getter]
+    fn bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        match &self.segment {
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => {
+                PyBytes::new(py, text.as_bytes())
+            }
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                PyBytes::new(py, bytes)
+            }
         }
     }
 
     fn __repr__(&self) -> String {
         let preview = match &self.segment {
-            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => {
                 format!("{text:?}")
             }
-            DecodedSegment::Byte(bytes)
-            | DecodedSegment::Kanji(bytes)
-            | DecodedSegment::Hanzi(bytes) => format!("<{} bytes>", bytes.len()),
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                format!("<{} bytes>", bytes.len())
+            }
         };
         format!("Segment(mode='{}', text={preview})", self.mode())
     }
@@ -522,8 +610,9 @@ impl Decoded {
     fn segments(&self) -> Vec<Segment> {
         self.segments
             .iter()
-            .cloned()
-            .map(|segment| Segment { segment })
+            .map(|segment| Segment {
+                segment: core_segment(segment),
+            })
             .collect()
     }
 
@@ -698,6 +787,90 @@ fn make_structured(
         .map_err(qr_error)
 }
 
+/// Encodes an explicit list of `Segment` objects as a QR Code symbol.
+///
+/// No automatic mode selection takes place: each segment is encoded in its
+/// own mode. The options are as for `make`. Raises `QrError` when the
+/// options are invalid or a segment's content does not fit its mode.
+#[pyfunction]
+#[pyo3(signature = (segments, error = "m", version = None, mask = None, eci = None, fnc1 = None))]
+fn make_segments(
+    segments: Vec<PyRef<'_, Segment>>,
+    error: &str,
+    version: Option<i64>,
+    mask: Option<i64>,
+    eci: Option<i64>,
+    fnc1: Option<&str>,
+) -> PyResult<QrCode> {
+    let options = EncodeOptions {
+        ec_level: parse_error_level(error)?,
+        version: parse_version(version)?,
+        mask: parse_mask(mask)?,
+        eci: parse_eci(eci)?,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    let segments: Vec<CoreSegment> = segments
+        .into_iter()
+        .map(|segment| segment.segment.clone())
+        .collect();
+    encode_segments(&segments, &options)
+        .map(QrCode::from_matrix)
+        .map_err(qr_error)
+}
+
+/// Encodes an explicit list of `Segment` objects as a Micro QR Code symbol
+/// (M1-M4). The options are as for `make_micro`.
+#[pyfunction]
+#[pyo3(signature = (segments, error = None, version = None, mask = None))]
+fn make_micro_segments(
+    segments: Vec<PyRef<'_, Segment>>,
+    error: Option<&str>,
+    version: Option<i64>,
+    mask: Option<i64>,
+) -> PyResult<QrCode> {
+    let options = MicroOptions {
+        ec_level: error.map(parse_error_level).transpose()?,
+        version: parse_version(version)?,
+        mask: parse_mask(mask)?,
+    };
+    let segments: Vec<CoreSegment> = segments
+        .into_iter()
+        .map(|segment| segment.segment.clone())
+        .collect();
+    encode_micro_segments(&segments, &options)
+        .map(QrCode::from_matrix)
+        .map_err(qr_error)
+}
+
+/// Encodes an explicit list of `Segment` objects as an rMQR symbol
+/// (ISO/IEC 23941). The options are as for `make_rmqr`.
+#[pyfunction]
+#[pyo3(signature = (segments, error = None, size = None, eci = None, fnc1 = None))]
+fn make_rmqr_segments(
+    segments: Vec<PyRef<'_, Segment>>,
+    error: Option<&str>,
+    size: Option<&Bound<'_, PyAny>>,
+    eci: Option<i64>,
+    fnc1: Option<&str>,
+) -> PyResult<QrCode> {
+    let options = RmqrOptions {
+        ec_level: match error {
+            Some(level) => parse_error_level(level)?,
+            None => EcLevel::M,
+        },
+        size: parse_rmqr_size(size)?,
+        eci: parse_eci(eci)?,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    let segments: Vec<CoreSegment> = segments
+        .into_iter()
+        .map(|segment| segment.segment.clone())
+        .collect();
+    encode_rmqr_segments(&segments, &options)
+        .map(QrCode::from_matrix)
+        .map_err(qr_error)
+}
+
 /// Python bindings for the qr-core QR Code encoder and decoder.
 #[pymodule]
 fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -711,6 +884,9 @@ fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(make_micro, module)?)?;
     module.add_function(wrap_pyfunction!(make_rmqr, module)?)?;
     module.add_function(wrap_pyfunction!(make_structured, module)?)?;
+    module.add_function(wrap_pyfunction!(make_segments, module)?)?;
+    module.add_function(wrap_pyfunction!(make_micro_segments, module)?)?;
+    module.add_function(wrap_pyfunction!(make_rmqr_segments, module)?)?;
     // maturin's generated package wrapper re-exports through `import *`,
     // which follows `__all__` — keep `__version__` in it so
     // `claricle_qr.__version__` is visible. Set it last: PyO3 appends every
@@ -725,7 +901,10 @@ fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
             "StructuredAppend",
             "make",
             "make_micro",
+            "make_micro_segments",
             "make_rmqr",
+            "make_rmqr_segments",
+            "make_segments",
             "make_structured",
             "__version__",
         ],

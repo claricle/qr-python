@@ -17,7 +17,10 @@ def test_module_surface():
         "StructuredAppend",
         "make",
         "make_micro",
+        "make_micro_segments",
         "make_rmqr",
+        "make_rmqr_segments",
+        "make_segments",
         "make_structured",
         "__version__",
     }
