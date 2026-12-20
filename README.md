@@ -129,6 +129,33 @@ codes[0].decode().structured_append.total  # 3
 eci=None, fnc1=None)` splits `text` across `symbols` (1–16) symbols and
 returns a list of `QrCode`.
 
+### Segment-mode encoding
+
+`make_segments(segments, error="m", version=None, mask=None, eci=None,
+fnc1=None)` encodes an explicit list of `Segment` objects in the given
+modes instead of letting the encoder pick modes automatically:
+
+```python
+numeric = claricle_qr.Segment.numeric("12345")       # digits 0-9
+alphanumeric = claricle_qr.Segment.alphanumeric("HELLO")
+byte = claricle_qr.Segment.byte(b"12345")            # bytes, str or [0..255]
+kanji = claricle_qr.Segment.kanji(b"\x93\x5f")       # Shift JIS pairs
+hanzi = claricle_qr.Segment.hanzi([0xB5, 0xE3])      # GB 2312 pairs
+
+numeric.mode    # "numeric"
+numeric.text    # "12345"
+numeric.bytes   # b"12345"
+
+qr = claricle_qr.make_segments([numeric, alphanumeric])
+qr.decode().text  # "12345HELLO"
+```
+
+`make_micro_segments(segments, error=None, version=None, mask=None)` and
+`make_rmqr_segments(segments, error=None, size=None, eci=None, fnc1=None)`
+take the same segment list for Micro QR Code and rMQR. Segment content is
+validated when encoding: a character outside the segment's mode or an
+odd-length Kanji/Hanzi byte pair raises `QrError`.
+
 ### Decoding
 
 ```python
@@ -171,6 +198,10 @@ except claricle_qr.QrError as exc:    # also a ValueError
 | `make_micro(text, error=None, version=None, mask=None)` | Encode a Micro QR Code (M1–M4); returns `QrCode` |
 | `make_rmqr(text, error=None, size=None, eci=None, fnc1=None)` | Encode an rMQR symbol; returns `QrCode` |
 | `make_structured(text, symbols, error=None, version=None, mask=None, eci=None, fnc1=None)` | Encode a Structured Append sequence; returns `list[QrCode]` |
+| `make_segments(segments, error="m", version=None, mask=None, eci=None, fnc1=None)` | Encode an explicit list of `Segment` objects; returns `QrCode` |
+| `make_micro_segments(segments, error=None, version=None, mask=None)` | Encode a Micro QR Code from `Segment` objects; returns `QrCode` |
+| `make_rmqr_segments(segments, error=None, size=None, eci=None, fnc1=None)` | Encode an rMQR symbol from `Segment` objects; returns `QrCode` |
+| `Segment.numeric`, `.alphanumeric`, `.byte`, `.kanji`, `.hanzi` | Segment constructors for `make_*_segments()` |
 | `QrCode.decode()` | Decode the symbol back to a `Decoded` |
 | `QrCode.matrix` | `list[list[bool]]`, row-major, `True` = dark; excludes the quiet zone |
 | `QrCode.svg(size_mm=32.0, border=None, dark="#000000", light="#ffffff", shape="square")` | SVG document string |
@@ -185,7 +216,7 @@ except claricle_qr.QrError as exc:    # also a ValueError
 | `QrCode.is_dark(row, column)` | `True`/`False`; out-of-bounds reads `False` |
 | `QrCode.ascii()`, `str(qr)` | ASCII rendering: `#` dark, `.` light, one line per row |
 | `Decoded.text`, `.eci`, `.fnc1`, `.segments`, `.structured_append` | Decoded payload |
-| `Segment.mode`, `.text` | Segment mode and content (`str` or `bytes`) |
+| `Segment.mode`, `.text`, `.bytes` | Segment mode and content (`str` or `bytes`, and raw `bytes`) |
 | `StructuredAppend.index`, `.total`, `.parity` | Structured Append header |
 | `QrError` | Exception raised for encoder/projection/decoder failures (subclass of `ValueError`) |
 

@@ -6,7 +6,8 @@ and decoding.
 Exported names are also available as attributes of ``claricle_qr``.
 """
 
-from typing import Literal
+import builtins
+from typing import Literal, Sequence
 
 __version__: str
 __all__: list[str]
@@ -63,15 +64,40 @@ class QrError(ValueError):
     """An error from the qr-core encoder, decoder or projection."""
 
 class Segment:
-    """One decoded data segment (returned in ``Decoded.segments``)."""
+    """A data segment: the typed input for ``make_segments()`` and the
+    element type of ``Decoded.segments``."""
+
+    @staticmethod
+    def numeric(text: str) -> Segment:
+        """A numeric-mode segment (characters 0-9)."""
+
+    @staticmethod
+    def alphanumeric(text: str) -> Segment:
+        """An alphanumeric-mode segment."""
+
+    @staticmethod
+    def byte(data: "builtins.bytes | str | Sequence[int]") -> Segment:
+        """A byte-mode segment: bytes, a str (encoded as UTF-8) or integers 0-255."""
+
+    @staticmethod
+    def kanji(data: "builtins.bytes | str | Sequence[int]") -> Segment:
+        """A Kanji-mode segment carrying Shift JIS double-byte pairs."""
+
+    @staticmethod
+    def hanzi(data: "builtins.bytes | str | Sequence[int]") -> Segment:
+        """A Hanzi-mode segment carrying GB 2312 double-byte pairs."""
 
     @property
     def mode(self) -> SegmentMode:
         """Segment mode."""
 
     @property
-    def text(self) -> str | bytes:
+    def text(self) -> "str | builtins.bytes":
         """A ``str`` for numeric/alphanumeric segments; raw bytes otherwise."""
+
+    @property
+    def bytes(self) -> "builtins.bytes":
+        """The segment content as a ``bytes`` object, for every mode."""
 
 class StructuredAppend:
     """The Structured Append header of a decoded symbol."""
@@ -222,3 +248,30 @@ def make_structured(
     fnc1: str | None = None,
 ) -> list[QrCode]:
     """Encode ``text`` as a Structured Append sequence of ``symbols`` (1-16) QR Codes."""
+
+def make_segments(
+    segments: Sequence[Segment],
+    error: ErrorCorrectionLevel = "m",
+    version: int | None = None,
+    mask: int | None = None,
+    eci: int | None = None,
+    fnc1: str | None = None,
+) -> QrCode:
+    """Encode an explicit list of Segment objects as a QR Code symbol."""
+
+def make_micro_segments(
+    segments: Sequence[Segment],
+    error: ErrorCorrectionLevel | None = None,
+    version: int | None = None,
+    mask: int | None = None,
+) -> QrCode:
+    """Encode an explicit list of Segment objects as a Micro QR Code symbol (M1-M4)."""
+
+def make_rmqr_segments(
+    segments: Sequence[Segment],
+    error: Literal["M", "H", "m", "h"] | None = None,
+    size: RmqrSizeName | str | tuple[int, int] | list[int] | None = None,
+    eci: int | None = None,
+    fnc1: str | None = None,
+) -> QrCode:
+    """Encode an explicit list of Segment objects as an rMQR symbol (ISO/IEC 23941)."""
