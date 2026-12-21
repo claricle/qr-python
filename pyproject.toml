@@ -3,11 +3,11 @@ requires = ["maturin>=1.7,<2"]
 build-backend = "maturin"
 
 [project]
-name = "claricle-qr"
+name = "eikomatrix-qr"
 # Keep in sync with Cargo.toml (the extension reports CARGO_PKG_VERSION as
-# claricle_qr.__version__).
+# eikomatrix_qr.__version__).
 version = "0.1.0"
-description = "Python bindings for claricle-qr: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
+description = "Python bindings for eikomatrix-qr: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
 readme = "README.md"
 license = { text = "BSD-2-Clause" }
 requires-python = ">=3.10"
@@ -22,14 +22,14 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/claricle/qr-python"
-Source = "https://github.com/claricle/qr-python"
-Engine = "https://github.com/claricle/qr-rs"
+Homepage = "https://github.com/eikomatrix/eikomatrix-qr-python"
+Source = "https://github.com/eikomatrix/eikomatrix-qr-python"
+Engine = "https://github.com/eikomatrix/eikomatrix-qr"
 
 [tool.maturin]
 features = ["pyo3/extension-module"]
-module-name = "claricle_qr"
-# Mixed Rust/Python layout: `python/claricle_qr/` carries the package
+module-name = "eikomatrix_qr"
+# Mixed Rust/Python layout: `python/eikomatrix_qr/` carries the package
 # `__init__.py`, the PEP 561 stub `__init__.pyi` and `py.typed`; maturin
 # adds the compiled extension inside the package.
 python-source = "python"

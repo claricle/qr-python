@@ -1,9 +1,9 @@
-"""Type stubs for the ``claricle_qr`` extension module.
+"""Type stubs for the ``eikomatrix_qr`` extension module.
 
 QR Code (ISO/IEC 18004), Micro QR Code and rMQR (ISO/IEC 23941) encoding
 and decoding.
 
-Exported names are also available as attributes of ``claricle_qr``.
+Exported names are also available as attributes of ``eikomatrix_qr``.
 """
 
 import builtins
@@ -61,7 +61,7 @@ RmqrSizeName = Literal[
 """The 32 rMQR symbol size names (height x width in modules)."""
 
 class QrError(ValueError):
-    """An error from the claricle-qr encoder, decoder or projection."""
+    """An error from the eikomatrix-qr encoder, decoder or projection."""
 
 class Segment:
     """A data segment: the typed input for ``make_segments()`` and the
