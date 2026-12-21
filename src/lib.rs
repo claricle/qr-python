@@ -1,7 +1,7 @@
-//! Python bindings for the `qr-core` QR Code (ISO/IEC 18004, ISO/IEC 23941)
+//! Python bindings for the `claricle-qr` QR Code (ISO/IEC 18004, ISO/IEC 23941)
 //! encoder and decoder.
 //!
-//! The extension module is a thin PyO3 shell over `qr-core`: every
+//! The extension module is a thin PyO3 shell over `claricle-qr`: every
 //! behavior (mode selection, error correction, mask selection, matrix
 //! construction, decoding, SVG and PNG projections) comes from the Rust
 //! core; this crate only converts between Python objects and the core's
@@ -22,7 +22,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList, PyString};
 
-use qr_core::{
+use ::claricle_qr::{
     decode, encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
     encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
     DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions, ModuleShape, PngOptions,
@@ -33,7 +33,7 @@ create_exception!(
     claricle_qr,
     QrError,
     PyValueError,
-    "An error from the qr-core encoder or projection. Subclasses ValueError."
+    "An error from the claricle-qr encoder or projection. Subclasses ValueError."
 );
 
 fn qr_error(error: Error) -> PyErr {
@@ -578,7 +578,7 @@ pub struct Decoded {
 }
 
 impl Decoded {
-    fn from_decoded(decoded: qr_core::Decoded) -> Self {
+    fn from_decoded(decoded: ::claricle_qr::Decoded) -> Self {
         let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
             Fnc1::FirstPosition => "first".to_string(),
             Fnc1::SecondPosition(indicator) => indicator.to_string(),
@@ -871,7 +871,7 @@ fn make_rmqr_segments(
         .map_err(qr_error)
 }
 
-/// Python bindings for the qr-core QR Code encoder and decoder.
+/// Python bindings for the claricle-qr QR Code encoder and decoder.
 #[pymodule]
 fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;

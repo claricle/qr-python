@@ -7,7 +7,7 @@ name = "claricle-qr"
 # Keep in sync with Cargo.toml (the extension reports CARGO_PKG_VERSION as
 # claricle_qr.__version__).
 version = "0.1.0"
-description = "Python bindings for qr-core: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
+description = "Python bindings for claricle-qr: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
 readme = "README.md"
 license = { text = "BSD-2-Clause" }
 requires-python = ">=3.10"
