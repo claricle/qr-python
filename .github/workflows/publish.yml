@@ -1,8 +1,8 @@
 name: Publish to PyPI
 
 # Trusted publishing (OIDC): requires the owner-side publisher registration
-# on pypi.org — pending publisher for project name `claricle-qr`, owner
-# `claricle`, repository `qr-python`, workflow `publish.yml`, environment
+# on pypi.org — pending publisher for project name `eikomatrix-qr`, owner
+# `eikomatrix`, repository `eikomatrix-qr-python`, workflow `publish.yml`, environment
 # `pypi`. No API token.
 #
 # Owner-gated via workflow_dispatch. The version comes from the repository
@@ -63,11 +63,11 @@ jobs:
         run: |
           version=$(python -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
           for attempt in $(seq 1 12); do
-            python -m pip install --upgrade --no-cache-dir "claricle-qr==$version" pytest && break
+            python -m pip install --upgrade --no-cache-dir "eikomatrix-qr==$version" pytest && break
             echo "attempt $attempt: not visible yet; retrying"
             sleep 15
           done
-          python -m pip install --upgrade --no-cache-dir "claricle-qr==$version"
+          python -m pip install --upgrade --no-cache-dir "eikomatrix-qr==$version"
 
       - name: The installed version is this commit's version
         shell: bash
@@ -78,13 +78,13 @@ jobs:
           import tomllib
 
           want = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"]
-          got = m.version("claricle-qr")
+          got = m.version("eikomatrix-qr")
           assert got == want, f"PyPI served {got}, this commit is {want}"
-          import claricle_qr
-          assert claricle_qr.__version__ == want, (
-              f"claricle_qr.__version__ is {claricle_qr.__version__}, expected {want}"
+          import eikomatrix_qr
+          assert eikomatrix_qr.__version__ == want, (
+              f"eikomatrix_qr.__version__ is {eikomatrix_qr.__version__}, expected {want}"
           )
-          print("audited claricle-qr", got)
+          print("audited eikomatrix-qr", got)
           PY
 
       - name: Run the test suite against the published package

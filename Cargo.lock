@@ -15,29 +15,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "claricle-qr"
-version = "0.1.0"
-dependencies = [
- "claricle-qr 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "pyo3",
-]
-
-[[package]]
-name = "claricle-qr"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de3d9d709ea16669678bad5968b4a2c814e931e619d7e283ebebeb55948578a5"
-dependencies = [
- "flate2",
-]
-
-[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "eikomatrix-qr"
+version = "0.1.0"
+dependencies = [
+ "eikomatrix-qr 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "pyo3",
+]
+
+[[package]]
+name = "eikomatrix-qr"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "460d275e7221fb077b25421f880982b0d1847761b0049cd76c25f6be452db812"
+dependencies = [
+ "flate2",
 ]
 
 [[package]]

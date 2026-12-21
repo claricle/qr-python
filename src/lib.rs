@@ -1,16 +1,16 @@
-//! Python bindings for the `claricle-qr` QR Code (ISO/IEC 18004, ISO/IEC 23941)
+//! Python bindings for the `eikomatrix-qr` QR Code (ISO/IEC 18004, ISO/IEC 23941)
 //! encoder and decoder.
 //!
-//! The extension module is a thin PyO3 shell over `claricle-qr`: every
+//! The extension module is a thin PyO3 shell over `eikomatrix-qr`: every
 //! behavior (mode selection, error correction, mask selection, matrix
 //! construction, decoding, SVG and PNG projections) comes from the Rust
 //! core; this crate only converts between Python objects and the core's
 //! data model.
 //!
 //! ```python
-//! import claricle_qr
+//! import eikomatrix_qr
 //!
-//! qr = claricle_qr.make("HELLO WORLD")
+//! qr = eikomatrix_qr.make("HELLO WORLD")
 //! qr.version, qr.width, qr.mask, qr.error_level  # 1, 21, 0, "M"
 //! svg = qr.svg()                                  # SVG document string
 //! png = qr.png()                                  # PNG bytes
@@ -22,7 +22,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList, PyString};
 
-use ::claricle_qr::{
+use ::eikomatrix_qr::{
     decode, encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
     encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
     DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions, ModuleShape, PngOptions,
@@ -30,10 +30,10 @@ use ::claricle_qr::{
 };
 
 create_exception!(
-    claricle_qr,
+    eikomatrix_qr,
     QrError,
     PyValueError,
-    "An error from the claricle-qr encoder or projection. Subclasses ValueError."
+    "An error from the eikomatrix-qr encoder or projection. Subclasses ValueError."
 );
 
 fn qr_error(error: Error) -> PyErr {
@@ -200,10 +200,10 @@ fn parse_rgba(value: &Bound<'_, PyAny>, name: &str) -> PyResult<[u8; 4]> {
 /// A QR Code, Micro QR Code or rMQR symbol: the module grid plus its
 /// symbol metadata.
 ///
-/// Obtained from `claricle_qr.make(...)`, `claricle_qr.make_micro(...)`,
-/// `claricle_qr.make_rmqr(...)` or `claricle_qr.make_structured(...)`;
+/// Obtained from `eikomatrix_qr.make(...)`, `eikomatrix_qr.make_micro(...)`,
+/// `eikomatrix_qr.make_rmqr(...)` or `eikomatrix_qr.make_structured(...)`;
 /// instances are immutable and not constructed directly.
-#[pyclass(name = "QrCode", module = "claricle_qr", frozen)]
+#[pyclass(name = "QrCode", module = "eikomatrix_qr", frozen)]
 pub struct QrCode {
     matrix: QrMatrix,
 }
@@ -392,7 +392,7 @@ impl QrCode {
 ///
 /// Returned by `Decoded.structured_append`; instances are immutable and
 /// not constructed directly.
-#[pyclass(name = "StructuredAppend", module = "claricle_qr", frozen)]
+#[pyclass(name = "StructuredAppend", module = "eikomatrix_qr", frozen)]
 #[derive(Clone)]
 pub struct StructuredAppend {
     index: u8,
@@ -431,7 +431,7 @@ impl StructuredAppend {
 /// A data segment: the typed input for `make_segments`,
 /// `make_micro_segments` and `make_rmqr_segments`, and the element type of
 /// `Decoded.segments`.
-#[pyclass(name = "Segment", module = "claricle_qr", frozen)]
+#[pyclass(name = "Segment", module = "eikomatrix_qr", frozen)]
 #[derive(Clone)]
 pub struct Segment {
     segment: CoreSegment,
@@ -568,7 +568,7 @@ impl Segment {
 }
 
 /// The decoded payload of a symbol, returned by `QrCode.decode()`.
-#[pyclass(name = "Decoded", module = "claricle_qr", frozen)]
+#[pyclass(name = "Decoded", module = "eikomatrix_qr", frozen)]
 pub struct Decoded {
     text: String,
     segments: Vec<DecodedSegment>,
@@ -578,7 +578,7 @@ pub struct Decoded {
 }
 
 impl Decoded {
-    fn from_decoded(decoded: ::claricle_qr::Decoded) -> Self {
+    fn from_decoded(decoded: ::eikomatrix_qr::Decoded) -> Self {
         let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
             Fnc1::FirstPosition => "first".to_string(),
             Fnc1::SecondPosition(indicator) => indicator.to_string(),
@@ -871,9 +871,9 @@ fn make_rmqr_segments(
         .map_err(qr_error)
 }
 
-/// Python bindings for the claricle-qr QR Code encoder and decoder.
+/// Python bindings for the eikomatrix-qr QR Code encoder and decoder.
 #[pymodule]
-fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
+fn eikomatrix_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;
     module.add("QrError", module.py().get_type::<QrError>())?;
     module.add_class::<QrCode>()?;
@@ -889,7 +889,7 @@ fn claricle_qr(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(make_rmqr_segments, module)?)?;
     // maturin's generated package wrapper re-exports through `import *`,
     // which follows `__all__` — keep `__version__` in it so
-    // `claricle_qr.__version__` is visible. Set it last: PyO3 appends every
+    // `eikomatrix_qr.__version__` is visible. Set it last: PyO3 appends every
     // name added through `PyModule::add` to an existing list-valued `__all__`.
     module.add(
         "__all__",

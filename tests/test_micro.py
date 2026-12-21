@@ -6,7 +6,7 @@ import struct
 
 import pytest
 
-import claricle_qr
+import eikomatrix_qr
 
 # qr_dump --micro "12345" -> micro version=1 ec=None mask=2 size=11
 MICRO_12345 = """\
@@ -42,7 +42,7 @@ MICRO_HELLO_V2M = """\
 
 
 def test_micro_defaults_match_oracle():
-    qr = claricle_qr.make_micro("12345")
+    qr = eikomatrix_qr.make_micro("12345")
     assert qr.kind == "micro_qr"
     assert qr.version == 1
     assert qr.width == 11
@@ -57,19 +57,19 @@ def test_micro_defaults_match_oracle():
 
 
 def test_micro_forced_version_and_level_match_oracle():
-    qr = claricle_qr.make_micro("HELLO", error="m", version=2)
+    qr = eikomatrix_qr.make_micro("HELLO", error="m", version=2)
     assert (qr.version, qr.width, qr.mask, qr.error_level) == (2, 13, 3, "M")
     assert qr.ascii() == MICRO_HELLO_V2M
 
 
 def test_micro_level_l_matches_oracle():
     # qr_dump --micro --ec l "12345" -> micro version=2 ec=Some(L) mask=0 size=13
-    qr = claricle_qr.make_micro("12345", error="L")
+    qr = eikomatrix_qr.make_micro("12345", error="L")
     assert (qr.version, qr.width, qr.mask, qr.error_level) == (2, 13, 0, "L")
 
 
 def test_micro_mask_forcing():
-    qr = claricle_qr.make_micro("12345", mask=0)
+    qr = eikomatrix_qr.make_micro("12345", mask=0)
     assert qr.mask == 0
     assert qr.version == 1
     assert qr.error_level is None
@@ -77,12 +77,12 @@ def test_micro_mask_forcing():
 
 def test_micro_q_level_on_version4():
     # qr_dump --micro --version 4 --ec q "12345" -> micro version=4 ec=Some(Q) mask=0 size=17
-    qr = claricle_qr.make_micro("12345", error="q", version=4)
+    qr = eikomatrix_qr.make_micro("12345", error="q", version=4)
     assert (qr.version, qr.width, qr.mask, qr.error_level) == (4, 17, 0, "Q")
 
 
 def test_micro_matrix_and_ascii():
-    qr = claricle_qr.make_micro("12345")
+    qr = eikomatrix_qr.make_micro("12345")
     matrix = qr.matrix
     assert len(matrix) == qr.height
     assert all(len(row) == qr.width for row in matrix)
@@ -94,7 +94,7 @@ def test_micro_matrix_and_ascii():
 
 
 def test_micro_projections_use_the_micro_quiet_zone():
-    qr = claricle_qr.make_micro("12345")
+    qr = eikomatrix_qr.make_micro("12345")
     # quiet zone 2 on each side: 11 + 2 * 2 = 15 modules.
     svg = qr.svg()
     assert svg.startswith("<svg")
@@ -108,15 +108,15 @@ def test_micro_projections_use_the_micro_quiet_zone():
 
 def test_micro_invalid_options_raise_value_error():
     with pytest.raises(ValueError, match="invalid version 5"):
-        claricle_qr.make_micro("12345", version=5)
+        eikomatrix_qr.make_micro("12345", version=5)
     with pytest.raises(ValueError, match="invalid mask 4"):
-        claricle_qr.make_micro("12345", mask=4)
+        eikomatrix_qr.make_micro("12345", mask=4)
     with pytest.raises(ValueError, match="unknown error correction level"):
-        claricle_qr.make_micro("12345", error="Z")
+        eikomatrix_qr.make_micro("12345", error="Z")
     with pytest.raises(ValueError, match="not available for Micro QR M2"):
-        claricle_qr.make_micro("12345", error="q", version=2)
+        eikomatrix_qr.make_micro("12345", error="q", version=2)
 
 
 def test_micro_data_too_long_raises_value_error():
-    with pytest.raises(claricle_qr.QrError, match="data does not fit into the symbol"):
-        claricle_qr.make_micro("x" * 100)
+    with pytest.raises(eikomatrix_qr.QrError, match="data does not fit into the symbol"):
+        eikomatrix_qr.make_micro("x" * 100)

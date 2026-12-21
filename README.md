@@ -1,4 +1,4 @@
-# claricle-qr (Python)
+# eikomatrix-qr (Python)
 
 Python bindings for the Claricle QR Code engine — a clean-room
 [ISO/IEC 18004](https://www.iso.org/standard/83368.html) QR Code encoder
@@ -6,24 +6,24 @@ and decoder (QR Code versions 1–40, Micro QR M1–M4, and
 [ISO/IEC 23941](https://www.iso.org/standard/80985.html) rMQR), built with
 [PyO3](https://github.com/PyO3/pyo3) + [maturin](https://github.com/PyO3/maturin).
 
-The engine lives in [`claricle/qr-rs`](https://github.com/claricle/qr-rs)
-(crate `claricle-qr`, published on crates.io) and lands here as a Cargo
+The engine lives in [`eikomatrix/eikomatrix-qr`](https://github.com/eikomatrix/eikomatrix-qr)
+(crate `eikomatrix-qr`, published on crates.io) and lands here as a Cargo
 dependency; this repository owns only the Python surface and the packaging. The
-same engine backs the Ruby (`claricle/qr-ruby`) and TypeScript
-(`claricle/qr-ts`) bindings.
+same engine backs the Ruby (`eikomatrix/eikomatrix-qr-ruby`) and TypeScript
+(`eikomatrix/eikomatrix-qr-ts`) bindings.
 
 ## Install
 
 ```sh
-pip install claricle-qr
+pip install eikomatrix-qr
 ```
 
 ## Usage
 
 ```python
-import claricle_qr
+import eikomatrix_qr
 
-qr = claricle_qr.make("HELLO WORLD")
+qr = eikomatrix_qr.make("HELLO WORLD")
 qr.version        # 1
 qr.width          # 21 (modules, excluding the quiet zone)
 qr.height         # 21
@@ -41,18 +41,18 @@ print(qr)         # ASCII matrix: '#' dark, '.' light, one line per row
 
 ```python
 # error-correction level "L" / "M" / "Q" / "H" (case-insensitive; default "m")
-qr = claricle_qr.make("https://example.org", error="h")
+qr = eikomatrix_qr.make("https://example.org", error="h")
 
 # fix the symbol version (1-40) and/or data mask (0-7)
-qr = claricle_qr.make("HELLO WORLD", error="q", version=2, mask=5)
+qr = eikomatrix_qr.make("HELLO WORLD", error="q", version=2, mask=5)
 
 # add an ECI assignment number (e.g. 26 = UTF-8)
-qr = claricle_qr.make("Hello, world", eci=26)
+qr = eikomatrix_qr.make("Hello, world", eci=26)
 
 # FNC1 in first position, or in second position with an Application
 # Indicator ("00"-"99" or a single ASCII letter)
-gs1 = claricle_qr.make("0104012345678901", fnc1="first")
-aim = claricle_qr.make("https://example.org", fnc1="12")
+gs1 = eikomatrix_qr.make("0104012345678901", fnc1="first")
+aim = eikomatrix_qr.make("https://example.org", fnc1="12")
 ```
 
 ### SVG output
@@ -84,13 +84,13 @@ given either as a tuple of 3 or 4 integers (0–255) or as a
 ### Micro QR
 
 ```python
-micro = claricle_qr.make_micro("12345")
+micro = eikomatrix_qr.make_micro("12345")
 micro.kind         # "micro_qr"
 micro.version      # 1 (M1)
 micro.width        # 11
 micro.error_level  # None (M1 carries no error correction level)
 
-micro = claricle_qr.make_micro("HELLO", error="m", version=2, mask=3)
+micro = eikomatrix_qr.make_micro("HELLO", error="m", version=2, mask=3)
 ```
 
 `make_micro(text, error=None, version=None, mask=None)`: `error` is the
@@ -101,14 +101,14 @@ symbol version 1–4 (M1–M4); `mask` fixes the data mask 0–3.
 ### rMQR
 
 ```python
-rmqr = claricle_qr.make_rmqr("HELLO")
+rmqr = eikomatrix_qr.make_rmqr("HELLO")
 rmqr.kind         # "rmqr"
 rmqr.width        # 27 (the smallest-area size that fits)
 rmqr.height       # 11
 rmqr.version      # 10 (the rMQR version indicator, 0-31)
 
-rmqr = claricle_qr.make_rmqr("HELLO", error="h", size="R7x43")
-rmqr = claricle_qr.make_rmqr("HELLO", size=(9, 59))   # same as "R9x59"
+rmqr = eikomatrix_qr.make_rmqr("HELLO", error="h", size="R7x43")
+rmqr = eikomatrix_qr.make_rmqr("HELLO", size=(9, 59))   # same as "R9x59"
 ```
 
 `make_rmqr(text, error=None, size=None, eci=None, fnc1=None)`: `error` is
@@ -119,7 +119,7 @@ fits is chosen. `eci` and `fnc1` work as for `make`.
 ### Structured Append
 
 ```python
-codes = claricle_qr.make_structured("A" * 100, 3)
+codes = eikomatrix_qr.make_structured("A" * 100, 3)
 len(codes)                              # 3 (each a QrCode)
 codes[0].decode().structured_append.index  # 0
 codes[0].decode().structured_append.total  # 3
@@ -136,17 +136,17 @@ fnc1=None)` encodes an explicit list of `Segment` objects in the given
 modes instead of letting the encoder pick modes automatically:
 
 ```python
-numeric = claricle_qr.Segment.numeric("12345")       # digits 0-9
-alphanumeric = claricle_qr.Segment.alphanumeric("HELLO")
-byte = claricle_qr.Segment.byte(b"12345")            # bytes, str or [0..255]
-kanji = claricle_qr.Segment.kanji(b"\x93\x5f")       # Shift JIS pairs
-hanzi = claricle_qr.Segment.hanzi([0xB5, 0xE3])      # GB 2312 pairs
+numeric = eikomatrix_qr.Segment.numeric("12345")       # digits 0-9
+alphanumeric = eikomatrix_qr.Segment.alphanumeric("HELLO")
+byte = eikomatrix_qr.Segment.byte(b"12345")            # bytes, str or [0..255]
+kanji = eikomatrix_qr.Segment.kanji(b"\x93\x5f")       # Shift JIS pairs
+hanzi = eikomatrix_qr.Segment.hanzi([0xB5, 0xE3])      # GB 2312 pairs
 
 numeric.mode    # "numeric"
 numeric.text    # "12345"
 numeric.bytes   # b"12345"
 
-qr = claricle_qr.make_segments([numeric, alphanumeric])
+qr = eikomatrix_qr.make_segments([numeric, alphanumeric])
 qr.decode().text  # "12345HELLO"
 ```
 
@@ -159,7 +159,7 @@ odd-length Kanji/Hanzi byte pair raises `QrError`.
 ### Decoding
 
 ```python
-decoded = claricle_qr.make("HELLO WORLD").decode()
+decoded = eikomatrix_qr.make("HELLO WORLD").decode()
 decoded.text               # "HELLO WORLD"
 decoded.eci                # None (the last ECI assignment number, if any)
 decoded.fnc1               # None ("first", or the Application Indicator)
@@ -179,14 +179,14 @@ XOR parity byte of the complete message).
 
 Every failure from the encoder (unknown error-correction level, invalid
 version or mask, data too long, invalid ECI number, ...) raises
-`claricle_qr.QrError`, a subclass of `ValueError`:
+`eikomatrix_qr.QrError`, a subclass of `ValueError`:
 
 ```python
-import claricle_qr
+import eikomatrix_qr
 
 try:
-    claricle_qr.make("HELLO WORLD", version=41)
-except claricle_qr.QrError as exc:    # also a ValueError
+    eikomatrix_qr.make("HELLO WORLD", version=41)
+except eikomatrix_qr.QrError as exc:    # also a ValueError
     print(exc)                         # invalid version 41
 ```
 
@@ -226,7 +226,7 @@ quiet zone; the projections apply the quiet zone themselves.
 
 ## Typing
 
-The package ships PEP 561 type information (`python/claricle_qr/py.typed`
+The package ships PEP 561 type information (`python/eikomatrix_qr/py.typed`
 and `__init__.pyi`), so mypy and pyright see the full API, including
 `Literal` types for error-correction levels, `Segment.mode`, module shapes
 and the 32 rMQR size names.
@@ -249,17 +249,17 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
 
-Layout: the Rust extension crate is `src/lib.rs`; `python/claricle_qr/`
+Layout: the Rust extension crate is `src/lib.rs`; `python/eikomatrix_qr/`
 holds the package `__init__.py`, the type stub `__init__.pyi` and the
 `py.typed` marker (maturin's mixed source layout, `python-source =
 "python"`), and the compiled extension is placed inside the package at
 build time.
 
-`claricle-qr` is a crates.io dependency in `Cargo.toml`. To pick up a newer
+`eikomatrix-qr` is a crates.io dependency in `Cargo.toml`. To pick up a newer
 engine release, bump the version there (and refresh `Cargo.lock`).
 
 Reference vectors in `tests/test_reference.py` are cross-checked against
-`claricle-qr`'s `qr_dump` example binary (the Rust oracle).
+`eikomatrix-qr`'s `qr_dump` example binary (the Rust oracle).
 
 ## License
 

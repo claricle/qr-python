@@ -1,21 +1,21 @@
 [package]
-name = "claricle-qr"
+name = "eikomatrix-qr"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
 license = "BSD-2-Clause"
-description = "Python bindings for claricle-qr: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
-repository = "https://github.com/claricle/qr-python"
+description = "Python bindings for eikomatrix-qr: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
+repository = "https://github.com/eikomatrix/eikomatrix-qr-python"
 publish = false
 
 [lib]
-name = "claricle_qr"
+name = "eikomatrix_qr"
 crate-type = ["cdylib"]
 
 [dependencies]
 # PyO3 0.30 with the stable ABI (abi3-py310): one wheel per platform serves
 # every CPython from 3.10.
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
-# The QR engine is the published claricle-qr crate (from claricle/qr-rs).
-claricle-qr = "0.1.0"
+# The QR engine is the published eikomatrix-qr crate (from eikomatrix/eikomatrix-qr).
+eikomatrix-qr = "0.1.0"

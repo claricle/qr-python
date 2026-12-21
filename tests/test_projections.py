@@ -7,16 +7,16 @@ import zlib
 
 import pytest
 
-import claricle_qr
+import eikomatrix_qr
 
 
 @pytest.fixture(scope="module")
 def qr():
-    return claricle_qr.make("HELLO WORLD")
+    return eikomatrix_qr.make("HELLO WORLD")
 
 
 def decode_rgba_png(data: bytes):
-    """Parse the PNG produced by claricle-qr: 8-bit RGBA, filter type None rows.
+    """Parse the PNG produced by eikomatrix-qr: 8-bit RGBA, filter type None rows.
 
     Returns `(width, height, rows)` where each row is the raw RGBA bytes of
     one scanline.
