@@ -16,7 +16,7 @@ def qr():
 
 
 def decode_rgba_png(data: bytes):
-    """Parse the PNG produced by qr-core: 8-bit RGBA, filter type None rows.
+    """Parse the PNG produced by claricle-qr: 8-bit RGBA, filter type None rows.
 
     Returns `(width, height, rows)` where each row is the raw RGBA bytes of
     one scanline.

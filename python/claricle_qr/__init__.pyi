@@ -61,7 +61,7 @@ RmqrSizeName = Literal[
 """The 32 rMQR symbol size names (height x width in modules)."""
 
 class QrError(ValueError):
-    """An error from the qr-core encoder, decoder or projection."""
+    """An error from the claricle-qr encoder, decoder or projection."""
 
 class Segment:
     """A data segment: the typed input for ``make_segments()`` and the

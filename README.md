@@ -7,8 +7,8 @@ and decoder (QR Code versions 1–40, Micro QR M1–M4, and
 [PyO3](https://github.com/PyO3/pyo3) + [maturin](https://github.com/PyO3/maturin).
 
 The engine lives in [`claricle/qr-rs`](https://github.com/claricle/qr-rs)
-(crate `qr-core`) and lands here as a Cargo git dependency pinned to a
-rev; this repository owns only the Python surface and the packaging. The
+(crate `claricle-qr`, published on crates.io) and lands here as a Cargo
+dependency; this repository owns only the Python surface and the packaging. The
 same engine backs the Ruby (`claricle/qr-ruby`) and TypeScript
 (`claricle/qr-ts`) bindings.
 
@@ -255,12 +255,11 @@ holds the package `__init__.py`, the type stub `__init__.pyi` and the
 "python"`), and the compiled extension is placed inside the package at
 build time.
 
-`qr-core` is a Cargo git dependency pinned by rev in `Cargo.toml`. To
-pick up a newer engine commit, bump the `rev` there (and refresh
-`Cargo.lock`).
+`claricle-qr` is a crates.io dependency in `Cargo.toml`. To pick up a newer
+engine release, bump the version there (and refresh `Cargo.lock`).
 
 Reference vectors in `tests/test_reference.py` are cross-checked against
-`qr-core`'s `qr_dump` example binary (the Rust oracle).
+`claricle-qr`'s `qr_dump` example binary (the Rust oracle).
 
 ## License
 

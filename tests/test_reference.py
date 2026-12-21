@@ -1,4 +1,4 @@
-"""Reference vectors cross-checked against qr-core's `qr_dump` oracle.
+"""Reference vectors cross-checked against claricle-qr's `qr_dump` oracle.
 
 Every expected matrix below was produced by the `qr_dump` example binary of
 claricle/qr-rs at the pinned rev with the flags named in the test (`#` dark,
