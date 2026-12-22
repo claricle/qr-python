@@ -42,9 +42,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux GNU (manylinux) — manylinux containers.
+          # Linux GNU (manylinux) — manylinux containers. i686 pins its tag:
+          # `auto` reads the binary's glibc symbols and would publish the
+          # retired manylinux1 policy, which the other legs outgrow.
           - { os: ubuntu-22.04, target: x86_64, manylinux: auto, dist: manylinux-x86_64 }
-          - { os: ubuntu-22.04, target: x86, manylinux: auto, dist: manylinux-i686 }
+          - { os: ubuntu-22.04, target: x86, manylinux: auto, compat: manylinux2014, dist: manylinux-i686 }
           - { os: ubuntu-22.04, target: aarch64, manylinux: auto, dist: manylinux-aarch64 }
           - { os: ubuntu-22.04, target: armv7, manylinux: auto, dist: manylinux-armv7l }
           - { os: ubuntu-22.04, target: ppc64le, manylinux: auto, dist: manylinux-ppc64le }
@@ -68,7 +70,7 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
-          args: --release --out dist
+          args: --release --out dist ${{ matrix.compat && format('--compatibility {0}', matrix.compat) }}
 
       - uses: actions/upload-artifact@v4
         with:
