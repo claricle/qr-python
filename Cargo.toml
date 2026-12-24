@@ -6,7 +6,7 @@ rust-version = "1.85"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
 license = "BSD-2-Clause"
 description = "Python bindings for eikomatrix-qr: QR Code (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access, SVG and PNG output"
-repository = "https://github.com/eikomatrix/eikomatrix-qr-python"
+repository = "https://github.com/eikomatrix/eikomatrix-qr-py"
 publish = false
 
 [lib]
